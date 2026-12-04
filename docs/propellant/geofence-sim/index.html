@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Propellant — Geofence Campaign Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <style>
+    :root {
+      --ink: #1a2332;
+      --ink-soft: #3d4a5c;
+      --muted: #6b7a8d;
+      --line: #d5dde8;
+      --panel: rgba(248, 250, 252, 0.94);
+      --panel-solid: #f8fafc;
+      --accent: #0e7c7b;
+      --accent-deep: #0a5c5b;
+      --accent-soft: #d7efef;
+      --warn: #8a5a10;
+      --warn-bg: #fbf3e4;
+      --map-tint: #e8eef4;
+      --shadow: 0 18px 50px rgba(26, 35, 50, 0.14);
+      --radius: 18px;
+      --font-display: "Fraunces", Georgia, serif;
+      --font-body: "Manrope", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: var(--font-body);
+      color: var(--ink);
+      background: var(--map-tint);
+    }
+
+    body {
+      display: grid;
+      grid-template-columns: minmax(320px, 400px) 1fr;
+      min-height: 100vh;
+    }
+
+    .panel {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      padding: 1.1rem 1.15rem 0.95rem;
+      background:
+        radial-gradient(120% 80% at 0% 0%, rgba(14, 124, 123, 0.08), transparent 55%),
+        linear-gradient(180deg, #fbfcfe 0%, var(--panel-solid) 100%);
+      border-right: 1px solid var(--line);
+      box-shadow: 8px 0 40px rgba(26, 35, 50, 0.06);
+      overflow: auto;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      letter-spacing: 0.04em;
+    }
+
+    .brand-dot {
+      width: 0.7rem;
+      height: 0.7rem;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.4;
+    }
+
+    .estimate-banner {
+      margin: 0;
+      padding: 0.55rem 0.75rem;
+      border-radius: 12px;
+      background: var(--warn-bg);
+      color: var(--warn);
+      font-size: 0.74rem;
+      line-height: 1.35;
+      border: 1px solid #f0dfb8;
+    }
+
+    .section-label {
+      margin: 0 0 0.55rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .card {
+      padding: 0.8rem;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+      margin-bottom: 0.55rem;
+    }
+
+    .field:last-child { margin-bottom: 0; }
+
+    .field label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+
+    .field input, .field select {
+      width: 100%;
+      padding: 0.5rem 0.65rem;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .field input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+    }
+
+    .search-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.5rem;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    button:active { transform: translateY(1px); }
+
+    .btn-primary {
+      padding: 0.65rem 0.9rem;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+
+    .btn-primary:hover { background: var(--accent-deep); }
+
+    .btn-ghost {
+      padding: 0.55rem 0.75rem;
+      background: transparent;
+      color: var(--accent-deep);
+      font-weight: 600;
+      font-size: 0.8rem;
+      border: 1px solid var(--line);
+    }
+
+    .btn-ghost:hover { background: var(--accent-soft); }
+
+    .metrics {
+      display: grid;
+      gap: 0.45rem;
+    }
+
+    .metric {
+      padding: 0.55rem 0.75rem;
+      border-radius: 12px;
+      background: #fff;
+      border: 1px solid var(--line);
+      animation: rise 0.35s ease;
+    }
+
+    .metric .kicker {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 0.1rem;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .metric .tag {
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
+
+    .metric .value {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .metric .hint {
+      margin-top: 0.15rem;
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    @keyframes rise {
+      from { opacity: 0.4; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    details.assumptions {
+      border: 1px dashed #b7c4d4;
+      border-radius: 14px;
+      padding: 0.55rem 0.85rem 0.85rem;
+      background: rgba(255, 255, 255, 0.45);
+    }
+
+    details.assumptions summary {
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--ink-soft);
+      padding: 0.35rem 0;
+      list-style: none;
+    }
+
+    details.assumptions summary::-webkit-details-marker { display: none; }
+
+    details.assumptions summary::after {
+      content: "Edit DEFAULTS";
+      float: right;
+      font-weight: 600;
+      color: var(--accent);
+      font-size: 0.75rem;
+    }
+
+    .assumptions-note {
+      margin: 0 0 0.75rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .map-wrap {
+      position: relative;
+      min-height: 100vh;
+      background: var(--map-tint);
+    }
+
+    #map {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+    }
+
+    .map-chrome {
+      position: absolute;
+      z-index: 500;
+      left: 1.1rem;
+      right: 1.1rem;
+      top: 1.1rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      pointer-events: none;
+    }
+
+    .map-chip, .map-legend {
+      pointer-events: auto;
+      backdrop-filter: blur(10px);
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      box-shadow: var(--shadow);
+      border-radius: 14px;
+    }
+
+    .map-chip {
+      padding: 0.75rem 0.95rem;
+      max-width: min(420px, 70vw);
+    }
+
+    .map-chip strong {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      margin-bottom: 0.15rem;
+    }
+
+    .map-chip span {
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+    }
+
+    .map-legend {
+      padding: 0.7rem 0.85rem;
+      align-self: flex-start;
+      font-size: 0.75rem;
+      color: var(--ink-soft);
+      line-height: 1.35;
+    }
+
+    .legend-swatch {
+      display: inline-block;
+      width: 0.85rem;
+      height: 0.85rem;
+      margin-right: 0.4rem;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      background: rgba(14, 124, 123, 0.18);
+      vertical-align: -0.1rem;
+    }
+
+    .status {
+      min-height: 1.1rem;
+      margin-top: 0.35rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .status.error { color: #9b2c2c; }
+    .status.ok { color: var(--accent-deep); }
+
+    .footer-note {
+      margin-top: auto;
+      padding-top: 0.5rem;
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .leaflet-container { font: inherit; background: var(--map-tint); }
+
+    @media (max-width: 860px) {
+      body {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(52vh, 1fr);
+      }
+
+      .panel {
+        border-right: none;
+        border-bottom: 1px solid var(--line);
+        max-height: none;
+      }
+
+      .map-wrap { min-height: 52vh; }
+
+      .brand h1 { font-size: 1.4rem; }
+
+      .metric .value { font-size: 1.55rem; }
+    }
+  </style>
+</head>
+<body>
+  <aside class="panel" aria-label="Campaign inputs and estimates">
+    <header class="brand">
+      <div class="brand-mark">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span style="font-size:0.78rem;font-weight:700;color:var(--accent-deep);text-transform:uppercase;letter-spacing:0.12em;">Propellant</span>
+      </div>
+      <h1>Geofence campaign sim</h1>
+      <p>Plan the fence. Preview estimate volume from budget, radius, and duration.</p>
+    </header>
+
+    <p class="estimate-banner">
+      <strong>Estimates only.</strong> Figures use placeholder DEFAULTS pending Propellant calibration — not a delivery guarantee.
+    </p>
+
+    <section class="card" aria-labelledby="inputs-label">
+      <h2 id="inputs-label" class="section-label">Campaign plan</h2>
+
+      <div class="field">
+        <label for="address">Client location (address search)</label>
+        <div class="search-row">
+          <input id="address" type="search" placeholder="e.g. Lenox Square, Atlanta, GA" autocomplete="street-address" />
+          <button type="button" class="btn-primary" id="searchBtn">Find</button>
+        </div>
+        <div class="status" id="searchStatus" aria-live="polite"></div>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="lat">Latitude</label>
+          <input id="lat" type="number" step="0.0001" />
+        </div>
+        <div class="field">
+          <label for="lng">Longitude</label>
+          <input id="lng" type="number" step="0.0001" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="cityLabel">City / location label</label>
+        <input id="cityLabel" type="text" />
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="radius">Radius (miles)</label>
+          <input id="radius" type="number" min="0.1" max="50" step="0.1" />
+        </div>
+        <div class="field">
+          <label for="duration">Duration (days)</label>
+          <input id="duration" type="number" min="1" max="365" step="1" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="budget">Budget ($)</label>
+        <input id="budget" type="number" min="100" step="50" />
+      </div>
+    </section>
+
+    <section aria-labelledby="metrics-label">
+      <h2 id="metrics-label" class="section-label">Projected outcomes</h2>
+      <div class="metrics">
+        <article class="metric" id="metricImpressions">
+          <div class="kicker"><span>Impressions</span><span class="tag">Estimate</span></div>
+          <div class="value" id="outImpressions">—</div>
+          <div class="hint">budget × impressions_per_dollar</div>
+        </article>
+        <article class="metric" id="metricReach">
+          <div class="kicker"><span>Reach</span><span class="tag">Estimate</span></div>
+          <div class="value" id="outReach">—</div>
+          <div class="hint">impressions ÷ frequency</div>
+        </article>
+        <article class="metric" id="metricVisits">
+          <div class="kicker"><span>Estimated visits</span><span class="tag">Estimate</span></div>
+          <div class="value" id="outVisits">—</div>
+          <div class="hint">reach × visit_rate</div>
+        </article>
+      </div>
+    </section>
+
+    <details class="assumptions">
+      <summary>Assumption constants</summary>
+      <p class="assumptions-note">Labeled DEFAULTS — calibrate later with Propellant-approved rates. Editing updates estimates live.</p>
+      <div class="field">
+        <label for="impsPerDollar">impressions_per_dollar</label>
+        <input id="impsPerDollar" type="number" min="0.1" step="0.1" />
+      </div>
+      <div class="field">
+        <label for="frequency">frequency</label>
+        <input id="frequency" type="number" min="1" step="0.1" />
+      </div>
+      <div class="field">
+        <label for="visitRate">visit_rate</label>
+        <input id="visitRate" type="number" min="0" max="1" step="0.001" />
+      </div>
+      <button type="button" class="btn-ghost" id="resetDefaults">Reset to DEFAULTS</button>
+    </details>
+
+    <p class="footer-note">
+      Planned fence geometry only — not live user tracking. Map: OpenStreetMap · Leaflet.
+      Sample preset: Midtown / Buckhead Atlanta retail corridor.
+    </p>
+  </aside>
+
+  <main class="map-wrap" aria-label="Geofence map">
+    <div id="map" role="application" aria-label="Interactive geofence map"></div>
+    <div class="map-chrome">
+      <div class="map-chip">
+        <strong id="mapTitle">Planned fence</strong>
+        <span id="mapSub">Not live tracking · radius updates with plan</span>
+      </div>
+      <div class="map-legend">
+        <span class="legend-swatch" aria-hidden="true"></span>
+        Geofence radius
+      </div>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    /**
+     * DEFAULTS — placeholder constants for sales demo.
+     * Calibrate later with Propellant-approved methodology.
+     * Do not present as proprietary Propellant rates.
+     */
+    const DEFAULTS = Object.freeze({
+      impressions_per_dollar: 40, // illustrative (~$25 CPM band)
+      frequency: 3.5,             // avg frequency divisor
+      visit_rate: 0.015,          // 1.5% reach → visit assumption
+      // Atlanta sample plan (Buckhead / Peachtree retail corridor)
+      lat: 33.8467,
+      lng: -84.3725,
+      cityLabel: "Buckhead, Atlanta, GA",
+      address: "Lenox Square, Atlanta, GA",
+      radiusMiles: 3,
+      durationDays: 30,
+      budget: 5000
+    });
+
+    const MILES_TO_METERS = 1609.344;
+
+    const els = {
+      address: document.getElementById("address"),
+      lat: document.getElementById("lat"),
+      lng: document.getElementById("lng"),
+      cityLabel: document.getElementById("cityLabel"),
+      radius: document.getElementById("radius"),
+      duration: document.getElementById("duration"),
+      budget: document.getElementById("budget"),
+      impsPerDollar: document.getElementById("impsPerDollar"),
+      frequency: document.getElementById("frequency"),
+      visitRate: document.getElementById("visitRate"),
+      outImpressions: document.getElementById("outImpressions"),
+      outReach: document.getElementById("outReach"),
+      outVisits: document.getElementById("outVisits"),
+      searchStatus: document.getElementById("searchStatus"),
+      mapTitle: document.getElementById("mapTitle"),
+      mapSub: document.getElementById("mapSub"),
+      searchBtn: document.getElementById("searchBtn"),
+      resetDefaults: document.getElementById("resetDefaults"),
+      metricImpressions: document.getElementById("metricImpressions"),
+      metricReach: document.getElementById("metricReach"),
+      metricVisits: document.getElementById("metricVisits")
+    };
+
+    function applySampleInputs() {
+      els.address.value = DEFAULTS.address;
+      els.lat.value = DEFAULTS.lat;
+      els.lng.value = DEFAULTS.lng;
+      els.cityLabel.value = DEFAULTS.cityLabel;
+      els.radius.value = DEFAULTS.radiusMiles;
+      els.duration.value = DEFAULTS.durationDays;
+      els.budget.value = DEFAULTS.budget;
+      els.impsPerDollar.value = DEFAULTS.impressions_per_dollar;
+      els.frequency.value = DEFAULTS.frequency;
+      els.visitRate.value = DEFAULTS.visit_rate;
+    }
+
+    function num(el, fallback = 0) {
+      const v = parseFloat(el.value);
+      return Number.isFinite(v) ? v : fallback;
+    }
+
+    function formatInt(n) {
+      return Math.round(n).toLocaleString("en-US");
+    }
+
+    function pulse(el) {
+      el.style.animation = "none";
+      // force reflow
+      void el.offsetWidth;
+      el.style.animation = "";
+    }
+
+    function compute() {
+      const budget = Math.max(0, num(els.budget));
+      const impsPerDollar = Math.max(0, num(els.impsPerDollar, DEFAULTS.impressions_per_dollar));
+      const frequency = Math.max(1, num(els.frequency, DEFAULTS.frequency));
+      const visitRate = Math.max(0, num(els.visitRate, DEFAULTS.visit_rate));
+      const radius = Math.max(0.1, num(els.radius, DEFAULTS.radiusMiles));
+      const duration = Math.max(1, num(els.duration, DEFAULTS.durationDays));
+
+      const impressions = budget * impsPerDollar;
+      const reach = impressions / frequency;
+      const visits = reach * visitRate;
+
+      els.outImpressions.textContent = formatInt(impressions);
+      els.outReach.textContent = formatInt(reach);
+      els.outVisits.textContent = formatInt(visits);
+
+      pulse(els.metricImpressions);
+      pulse(els.metricReach);
+      pulse(els.metricVisits);
+
+      const label = els.cityLabel.value.trim() || "Client location";
+      els.mapTitle.textContent = label;
+      els.mapSub.textContent = `${radius} mi fence · ${duration} days · $${budget.toLocaleString("en-US")} budget · planned geometry only`;
+
+      return { impressions, reach, visits, budget, radius, duration, lat: num(els.lat), lng: num(els.lng) };
+    }
+
+    // Map handles — filled after Leaflet loads; metrics never depend on them.
+    let map = null;
+    let marker = null;
+    let circle = null;
+    let mapReady = false;
+
+    function updateMap() {
+      // Always refresh metrics first so calc/display works even if Leaflet failed.
+      compute();
+
+      if (!mapReady || !map || !marker || !circle || typeof L === "undefined") return;
+
+      try {
+        const lat = num(els.lat, DEFAULTS.lat);
+        const lng = num(els.lng, DEFAULTS.lng);
+        const radiusMiles = Math.max(0.1, num(els.radius, DEFAULTS.radiusMiles));
+        const latlng = L.latLng(lat, lng);
+
+        marker.setLatLng(latlng);
+        circle.setLatLng(latlng);
+        circle.setRadius(radiusMiles * MILES_TO_METERS);
+
+        const bounds = circle.getBounds();
+        map.fitBounds(bounds.pad(0.2), { animate: true });
+      } catch (err) {
+        console.warn("Map update skipped:", err);
+      }
+    }
+
+    async function searchAddress() {
+      const q = els.address.value.trim();
+      if (!q) {
+        els.searchStatus.className = "status error";
+        els.searchStatus.textContent = "Enter an address to search.";
+        compute();
+        return;
+      }
+
+      els.searchStatus.className = "status";
+      els.searchStatus.textContent = "Searching…";
+      els.searchBtn.disabled = true;
+
+      try {
+        const url = new URL("https://nominatim.openstreetmap.org/search");
+        url.searchParams.set("format", "json");
+        url.searchParams.set("limit", "1");
+        url.searchParams.set("q", q);
+        url.searchParams.set("countrycodes", "us");
+
+        const res = await fetch(url.toString(), {
+          headers: { Accept: "application/json" }
+        });
+
+        if (!res.ok) throw new Error("Geocoder returned " + res.status);
+
+        const data = await res.json();
+        if (!data.length) {
+          els.searchStatus.className = "status error";
+          els.searchStatus.textContent = "No match. Enter lat/lng manually.";
+          compute();
+          return;
+        }
+
+        const hit = data[0];
+        els.lat.value = Number(hit.lat).toFixed(4);
+        els.lng.value = Number(hit.lon).toFixed(4);
+
+        const parts = (hit.display_name || "").split(",").map((s) => s.trim());
+        if (!els.cityLabel.value.trim() || els.cityLabel.value === DEFAULTS.cityLabel) {
+          els.cityLabel.value = parts.slice(0, 3).join(", ");
+        }
+
+        els.searchStatus.className = "status ok";
+        els.searchStatus.textContent = "Location updated from search.";
+        updateMap();
+      } catch (err) {
+        els.searchStatus.className = "status error";
+        els.searchStatus.textContent = "Search failed (network/CORS). Use lat/lng fields. Tip: run via http.server.";
+        console.warn(err);
+        compute();
+      } finally {
+        els.searchBtn.disabled = false;
+      }
+    }
+
+    // Wire inputs + init metrics BEFORE Leaflet so a CDN/map failure cannot blank results.
+    applySampleInputs();
+
+    ["lat", "lng", "radius", "duration", "budget", "cityLabel", "impsPerDollar", "frequency", "visitRate"]
+      .forEach((id) => {
+        els[id].addEventListener("input", () => {
+          if (id === "lat" || id === "lng" || id === "radius") updateMap();
+          else compute();
+        });
+        els[id].addEventListener("change", () => {
+          if (id === "lat" || id === "lng" || id === "radius") updateMap();
+          else compute();
+        });
+      });
+
+    els.searchBtn.addEventListener("click", searchAddress);
+    els.address.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        searchAddress();
+      }
+    });
+
+    els.resetDefaults.addEventListener("click", () => {
+      applySampleInputs();
+      updateMap();
+      els.searchStatus.className = "status ok";
+      els.searchStatus.textContent = "Reset to Atlanta sample + DEFAULTS.";
+    });
+
+    compute();
+
+    // —— Map (optional; failures must not block metrics) ——
+    try {
+      if (typeof L === "undefined") throw new Error("Leaflet (L) not loaded");
+
+      map = L.map("map", {
+        zoomControl: true,
+        attributionControl: true
+      }).setView([DEFAULTS.lat, DEFAULTS.lng], 12);
+
+      const tiles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      });
+      tiles.addTo(map);
+
+      tiles.on("tileerror", () => {
+        els.searchStatus.className = "status error";
+        els.searchStatus.textContent = "Map tiles failed to load (common on file:// due to CORS). Serve via: python3 -m http.server";
+      });
+
+      marker = L.marker([DEFAULTS.lat, DEFAULTS.lng]).addTo(map);
+      circle = L.circle([DEFAULTS.lat, DEFAULTS.lng], {
+        radius: DEFAULTS.radiusMiles * MILES_TO_METERS,
+        color: "#0e7c7b",
+        weight: 2,
+        fillColor: "#0e7c7b",
+        fillOpacity: 0.16
+      }).addTo(map);
+
+      mapReady = true;
+      updateMap();
+      setTimeout(() => { try { map.invalidateSize(); } catch (_) {} }, 50);
+    } catch (err) {
+      console.warn("Leaflet map unavailable; estimates still active.", err);
+      compute();
+    }
+
+    // Expose for smoke tests / console demos
+    window.PropellantGeofenceSim = {
+      DEFAULTS,
+      compute,
+      updateMap,
+      getState() {
+        return {
+          ...compute(),
+          cityLabel: els.cityLabel.value,
+          impressions_per_dollar: num(els.impsPerDollar),
+          frequency: num(els.frequency),
+          visit_rate: num(els.visitRate)
+        };
+      }
+    };
+  </script>
+</body>
+</html>
